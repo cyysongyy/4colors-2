@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>SEL 四色 Phase 2｜找到情緒背後的故事</title>
+<link rel="stylesheet" href="assets/style.css"/>
+<link rel="icon" type="image/svg+xml" href="assets/images/logo.svg"/>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <img src="assets/images/logo.svg" alt="logo"/>
+      <h1>第二階段｜找到情緒背後的故事</h1>
+    </div>
+    <div class="hint">點選顏色開始；也可用網址參數 ?color=red|yellow|green|blue</div>
+  </header>
+
+  <section class="card" id="pickColor">
+    <div class="grid-2" style="margin-top:8px">
+      <button class="color-button color-red" data-color="red">紅：生氣</button>
+      <button class="color-button color-yellow" data-color="yellow">黃：焦慮</button>
+      <button class="color-button color-green" data-color="green">綠：快樂</button>
+      <button class="color-button color-blue" data-color="blue">藍：難過</button>
+    </div>
+    <div class="footer" style="margin-top:12px">答對會出現「讓顏色變亮 ✨」的小方法</div>
+  </section>
+
+  <section class="card scene" id="scene" style="display:none;">
+    <div class="scene-title">
+      <span id="sceneTag" class="tag">情緒</span>
+      <span id="sceneLabel">——</span>
+    </div>
+    <div id="situation" class="q">（情境載入中…）</div>
+    <div class="small">提示：點選左邊的圓圈或整列區塊即可作答。</div>
+    <div class="choices" id="choices"></div>
+    <div id="feedback" class="feedback" style="display:none;"></div>
+    <div class="grid-3" style="margin-top:12px">
+      <button id="tryAgain" class="btn btn-outline" style="display:none;">再想一次</button>
+      <button id="nextHint" class="btn" style="display:none;">讓顏色變亮 ✨</button>
+      <button class="btn btn-outline" onclick="location.href='index.html'">回到題目列表</button>
+    </div>
+    <div id="actionHint" class="feedback small" style="display:none; margin-top:10px;"></div>
+  </section>
+</div>
+
+<!-- 全站固定的返回首頁（右下角） -->
+<button class="floating-back" onclick="location.href='index.html'">🏠 返回首頁</button>
+
+<script>
+const SCENES = {
+  red: {
+    tag: "🔴 生氣", tagClass: "tag-red",
+    label: "紅色星球：生氣小火山",
+    situation: "朋友沒有經過你的同意，就拿走你的橡皮擦。",
+    choices: ["大聲罵他。","深呼吸一下，平靜地告訴他你不喜歡這樣。","不說話，但在心裡一直生氣。"],
+    correctIndex: 1,
+    ok: "做得好！你選擇了用說話代替生氣。",
+    wrong: "再想想，有什麼方法能讓自己先冷靜下來呢？",
+    brightenHint: "試試：深呼吸 5 秒 → 說出「我需要冷靜一下」。"
+  },
+  yellow: {
+    tag: "🟡 焦慮", tagClass: "tag-yellow",
+    label: "黃色沙漠：焦慮風沙地",
+    situation: "明天要考試了，你覺得有點擔心。",
+    choices: ["一整晚都看電視。","看一點書，然後早點睡。","一直想著「我一定會考不好」。"],
+    correctIndex: 1,
+    ok: "很好！休息能讓你的大腦更清楚。",
+    wrong: "再試試，想想有什麼能讓身體和心都放鬆？",
+    brightenHint: "寫下 1 件擔心事 → 排序 → 先準備 15 分鐘。"
+  },
+  green: {
+    tag: "🟢 快樂", tagClass: "tag-green",
+    label: "綠色花園：快樂森林",
+    situation: "你幫同學撿起掉在地上的鉛筆。",
+    choices: ["微笑著說：「很高興能幫上忙！」","到處跟別人說：「我剛剛幫了他！」","轉身走掉，什麼都不說。"],
+    correctIndex: 0,
+    ok: "很好！分享快樂會讓快樂變大。",
+    wrong: "再想想，什麼能讓你和同學都更開心？",
+    brightenHint: "把快樂分享給 1 個人，或寫下今天的開心小事。"
+  },
+  blue: {
+    tag: "🔵 難過", tagClass: "tag-blue",
+    label: "藍色天空：難過小雨滴",
+    situation: "你最好的朋友今天都沒有理你。",
+    choices: ["一直難過，不再跟他說話。","輕輕問他：「你今天還好嗎？」","告訴別人：「他不再是我朋友了！」"],
+    correctIndex: 1,
+    ok: "真棒！你的關心能讓烏雲散開。",
+    wrong: "別急著下結論，也許朋友只是有點煩心事。",
+    brightenHint: "深呼吸 → 說出關心 → 約個時間再聊聊。"
+  }
+};
+
+const pickColorEl = document.getElementById("pickColor");
+const sceneEl = document.getElementById("scene");
+const sceneTagEl = document.getElementById("sceneTag");
+const sceneLabelEl = document.getElementById("sceneLabel");
+const situationEl = document.getElementById("situation");
+const choicesEl = document.getElementById("choices");
+const feedbackEl = document.getElementById("feedback");
+const tryAgainBtn = document.getElementById("tryAgain");
+const nextHintBtn = document.getElementById("nextHint");
+const actionHintEl = document.getElementById("actionHint");
+let currentColor = null, locked = false;
+
+function qs(key){ const p=new URLSearchParams(location.search); return p.get(key); }
+function setAmbient(color){
+  document.body.classList.add("transitioning");
+  const map={red:"#1a0c0d",yellow:"#1a1608",green:"#091a12",blue:"#09111a"};
+  document.body.style.backgroundColor = map[color]||"var(--bg)";
+  setTimeout(()=>document.body.classList.remove("transitioning"),700);
+}
+function loadScene(color){
+  const d = SCENES[color]; if(!d) return;
+  currentColor = color; setAmbient(color);
+  sceneTagEl.textContent = d.tag; sceneTagEl.className="tag "+d.tagClass;
+  sceneLabelEl.textContent = d.label; situationEl.textContent = d.situation;
+  choicesEl.innerHTML=""; feedbackEl.style.display="none"; feedbackEl.className="feedback";
+  tryAgainBtn.style.display="none"; nextHintBtn.style.display="none"; actionHintEl.style.display="none"; locked=false;
+  d.choices.forEach((t,i)=>{
+    const b=document.createElement("button");
+    b.className="choice";
+    b.setAttribute("type","button");
+    b.setAttribute("aria-pressed","false");
+    b.textContent=(i+1)+"）"+t;
+    b.addEventListener("click", ()=>{
+      // visual selection first
+      choicesEl.querySelectorAll(".choice").forEach(x=>{ x.classList.remove("selected"); x.setAttribute("aria-pressed","false"); });
+      b.classList.add("selected"); b.setAttribute("aria-pressed","true");
+      if(locked) return;
+      locked = true;
+      if(i===d.correctIndex){
+        feedbackEl.textContent="✅ "+d.ok; feedbackEl.classList.add("ok"); feedbackEl.style.display="block";
+        nextHintBtn.style.display="inline-block"; sceneEl.classList.add("glow"); setTimeout(()=>sceneEl.classList.remove("glow"),900);
+      }else{
+        feedbackEl.textContent="❌ "+d.wrong; feedbackEl.classList.add("wrong"); feedbackEl.style.display="block";
+        tryAgainBtn.style.display="inline-block";
+      }
+    });
+    choicesEl.appendChild(b);
+  });
+  pickColorEl.style.display="none"; sceneEl.style.display="block";
+}
+function resetScene(){ if(currentColor) loadScene(currentColor); }
+function brighten(){
+  const d=SCENES[currentColor]; if(!d) return;
+  actionHintEl.textContent="✨ 讓顏色變亮的小方法： "+d.brightenHint;
+  actionHintEl.style.display="block";
+  document.body.classList.add("transitioning"); document.body.style.backgroundColor="#121a2a";
+  setTimeout(()=>document.body.classList.remove("transitioning"),700);
+}
+document.querySelectorAll(".color-button").forEach(b=> b.addEventListener("click", ()=>loadScene(b.dataset.color)));
+tryAgainBtn.addEventListener("click", resetScene);
+nextHintBtn.addEventListener("click", brighten);
+const param=(qs("color")||"").toLowerCase(); if(["red","yellow","green","blue"].includes(param)) loadScene(param);
+</script>
+</body>
+</html>

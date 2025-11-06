@@ -1,0 +1,37 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>SEL 四色 Phase 3｜把顏色變亮</title>
+<link rel="stylesheet" href="assets/style.css"/>
+<link rel="icon" type="image/svg+xml" href="assets/images/logo.svg"/>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><img src="assets/images/logo.svg" alt="logo"/><h1>第三階段｜把顏色變亮</h1></div>
+    <div class="hint">選一項小練習完成即可</div>
+  </header>
+  <section class="card">
+    <div class="grid-3">
+      <button class="btn" data-act="breath">深呼吸 5 次</button>
+      <button class="btn" data-act="talk">說出心情句</button>
+      <button class="btn" data-act="move">走動 1 分鐘</button>
+    </div>
+    <div id="panel" class="feedback" style="margin-top:12px">選一項開始小練習。</div>
+  </section>
+</div>
+<button class="floating-back" onclick="location.href='index.html'">🏠 返回首頁</button>
+<script>
+const panel=document.getElementById('panel');
+const guides={
+  breath:`<b>深呼吸 5 次</b><br/>吸氣數到 4 → 停 1 秒 → 呼氣數到 6。`,
+  talk:`<b>說出心情句</b><br/>「我覺得（情緒），因為（原因）。我需要（請給我一分鐘／和我說說）。」`,
+  move:`<b>走動 1 分鐘</b><br/>慢慢走，感受腳跟—腳底—腳尖的節奏。`
+};
+document.querySelectorAll('.btn[data-act]').forEach(b=> b.addEventListener('click', ()=>{ panel.innerHTML = guides[b.dataset.act]; }));
+</script>
+</body>
+</html>
